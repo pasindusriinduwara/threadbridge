@@ -10,6 +10,8 @@
   "scripts": {
     "dev:backend": "npm run start:dev --workspace=apps/backend",
     "build:backend": "npm run build --workspace=apps/backend",
-    "test:backend": "npm run test --workspace=apps/backend"
+    "test:backend": "npm run test --workspace=apps/backend",
+    "build:extension": "npm run build --workspace=apps/vscode-extension",
+    "watch:extension": "npm run watch --workspace=apps/vscode-extension"
   }
 }

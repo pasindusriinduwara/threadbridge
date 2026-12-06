@@ -1,0 +1,40 @@
+{
+  "name": "threadbridge-vscode",
+  "displayName": "ThreadBridge",
+  "description": "Privacy-first development context sharing for ChatGPT and Codex.",
+  "version": "0.1.0",
+  "publisher": "threadbridge-dev",
+  "private": true,
+  "engines": {
+    "vscode": "^1.95.0"
+  },
+  "categories": [
+    "Other"
+  ],
+  "extensionKind": [
+    "ui"
+  ],
+  "main": "./dist/extension.js",
+  "capabilities": {
+    "untrustedWorkspaces": {
+      "supported": false
+    }
+  },
+  "contributes": {
+    "commands": [
+      {
+        "command": "threadbridge.checkStatus",
+        "title": "ThreadBridge: Check Status"
+      }
+    ]
+  },
+  "scripts": {
+    "build": "tsc -p ./",
+    "watch": "tsc -watch -p ./"
+  },
+  "devDependencies": {
+    "@types/node": "^22.20.7",
+    "@types/vscode": "^1.95.0",
+    "typescript": "^5.9.3"
+  }
+}
