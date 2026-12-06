@@ -1,0 +1,15 @@
+{
+  "name": "threadbridge",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Privacy-first AI development context sharing platform",
+  "workspaces": [
+    "apps/*",
+    "packages/*"
+  ],
+  "scripts": {
+    "dev:backend": "npm run start:dev --workspace=apps/backend",
+    "build:backend": "npm run build --workspace=apps/backend",
+    "test:backend": "npm run test --workspace=apps/backend"
+  }
+}

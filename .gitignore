@@ -1,0 +1,44 @@
+
+# Dependencies
+node_modules/
+
+# Build outputs
+dist/
+out/
+build/
+coverage/
+*.tsbuildinfo
+
+# Environment variables
+.env
+.env.*
+!.env.example
+
+# Local databases
+*.db
+*.db-wal
+*.db-shm
+*.sqlite
+*.sqlite3
+*.sqlite-wal
+*.sqlite-shm
+*.sqlite3-wal
+*.sqlite3-shm
+
+# Private runtime data
+.codex/
+.threadbridge/
+logs/
+*.log
+
+# VS Code
+.vscode-test/
+*.vsix
+
+# Temporary files
+tmp/
+temp/
+
+# Operating system
+.DS_Store
+Thumbs.db
