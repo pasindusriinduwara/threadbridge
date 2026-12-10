@@ -3,23 +3,31 @@ import { ConfigModule } from '@nestjs/config';
 
 import { AppController } from './app.controller';
 import { AppService } from './app.service';
+
+import { validateEnv } from './config/env.validation';
 import { PrismaModule } from './prisma/prisma.module';
+import { HealthModule } from './health/health.module';
 
 /**
- * Root module of the ThreadBridge backend application.
+ * Root application module for ThreadBridge.
  */
 @Module({
   imports: [
-    // Load environment variables and provide global configuration.
+    // Load and validate environment variables.
     ConfigModule.forRoot({
       isGlobal: true,
       envFilePath: '.env',
       cache: true,
+      validate: validateEnv,
     }),
 
-    // Register the database infrastructure module.
+    // Register database infrastructure.
     PrismaModule,
+
+    // Register application health monitoring.
+    HealthModule,
   ],
+
   controllers: [AppController],
   providers: [AppService],
 })
