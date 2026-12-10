@@ -42,3 +42,22 @@ temp/
 # Operating system
 .DS_Store
 Thumbs.db
+
+# Generated Prisma Client
+/apps/backend/src/generated/prisma/
+
+# Locally installed Prisma AI agent skills
+/apps/backend/.agents/
+/apps/backend/.claude/
+/apps/backend/.windsurf/
+/apps/backend/skills-lock.json
+
+# Generated Prisma Client
+/apps/backend/src/generated/prisma/
+
+
+# Exclude locally installed AI agent skills from formatting
+apps/backend/.agents/
+apps/backend/.claude/
+apps/backend/.windsurf/
+apps/backend/skills-lock.json

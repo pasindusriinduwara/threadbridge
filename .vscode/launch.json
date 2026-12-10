@@ -9,9 +9,7 @@
         "--extensionDevelopmentPath=${workspaceFolder}/apps/vscode-extension",
         "--disable-extensions"
       ],
-      "outFiles": [
-        "${workspaceFolder}/apps/vscode-extension/dist/**/*.js"
-      ],
+      "outFiles": ["${workspaceFolder}/apps/vscode-extension/dist/**/*.js"],
       "preLaunchTask": "Build ThreadBridge Extension"
     }
   ]
