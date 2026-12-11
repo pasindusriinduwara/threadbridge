@@ -3,31 +3,28 @@ import { ConfigModule } from '@nestjs/config';
 
 import { AppController } from './app.controller';
 import { AppService } from './app.service';
-
+import { AuthModule } from './auth/auth.module';
 import { validateEnv } from './config/env.validation';
-import { PrismaModule } from './prisma/prisma.module';
 import { HealthModule } from './health/health.module';
+import { PrismaModule } from './prisma/prisma.module';
 
 /**
- * Root application module for ThreadBridge.
+ * Configures the root application module.
  */
 @Module({
   imports: [
-    // Load and validate environment variables.
     ConfigModule.forRoot({
       isGlobal: true,
       envFilePath: '.env',
       cache: true,
       validate: validateEnv,
     }),
-
-    // Register database infrastructure.
     PrismaModule,
-
-    // Register application health monitoring.
     HealthModule,
-  ],
 
+    // Enable global authentication and authorization.
+    AuthModule,
+  ],
   controllers: [AppController],
   providers: [AppService],
 })

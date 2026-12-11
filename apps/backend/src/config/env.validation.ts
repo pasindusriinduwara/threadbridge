@@ -11,6 +11,8 @@ export interface EnvironmentVariables {
   PORT: number;
   DATABASE_URL: string;
   DIRECT_URL?: string;
+  AUTH_OWNER_ID: string;
+  AUTH_BOOTSTRAP_TOKEN_HASH: string;
 }
 
 /**
@@ -100,11 +102,29 @@ export function validateEnv(config: Record<string, unknown>): EnvironmentVariabl
     }
   }
 
+  // Validate the single-user owner identifier.
+  const ownerId = config.AUTH_OWNER_ID;
+
+  const uuidV4Pattern = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+
+  if (typeof ownerId !== 'string' || !uuidV4Pattern.test(ownerId)) {
+    throw new Error('AUTH_OWNER_ID must be a valid UUID v4');
+  }
+
+  // Validate the stored SHA-256 bootstrap credential hash.
+  const bootstrapTokenHash = config.AUTH_BOOTSTRAP_TOKEN_HASH;
+
+  if (typeof bootstrapTokenHash !== 'string' || !/^[0-9a-f]{64}$/i.test(bootstrapTokenHash)) {
+    throw new Error('AUTH_BOOTSTRAP_TOKEN_HASH must be a valid SHA-256 hash');
+  }
+
   // Return normalized and type-safe configuration.
   return {
     NODE_ENV: nodeEnv,
     PORT: port,
     DATABASE_URL: databaseUrl.toString(),
     DIRECT_URL: directUrl?.toString(),
+    AUTH_OWNER_ID: ownerId.toLowerCase(),
+    AUTH_BOOTSTRAP_TOKEN_HASH: bootstrapTokenHash.toLowerCase(),
   };
 }

@@ -7,6 +7,8 @@ describe('Environment Validation', () => {
     PORT: '3000',
     DATABASE_URL: 'postgresql://test:password@ep-example-pooler.neon.tech/neondb',
     DIRECT_URL: 'postgresql://test:password@ep-example.neon.tech/neondb',
+    AUTH_OWNER_ID: '550e8400-e29b-41d4-a716-446655440000',
+    AUTH_BOOTSTRAP_TOKEN_HASH: 'a'.repeat(64),
   };
 
   it('should accept valid configuration', () => {
@@ -87,5 +89,36 @@ describe('Environment Validation', () => {
     });
 
     expect(result.DIRECT_URL).toBeUndefined();
+  });
+  // Reject an invalid owner identifier.
+  it('should reject an invalid owner UUID', () => {
+    expect(() =>
+      validateEnv({
+        ...validConfig,
+        AUTH_OWNER_ID: 'invalid-uuid',
+      }),
+    ).toThrow('AUTH_OWNER_ID must be a valid UUID v4');
+  });
+
+  // Reject an invalid bootstrap credential hash.
+  it('should reject an invalid bootstrap token hash', () => {
+    expect(() =>
+      validateEnv({
+        ...validConfig,
+        AUTH_BOOTSTRAP_TOKEN_HASH: 'invalid-hash',
+      }),
+    ).toThrow('AUTH_BOOTSTRAP_TOKEN_HASH must be a valid SHA-256 hash');
+  });
+
+  // Validate authentication even without a direct database URL.
+  it('should validate authentication in production', () => {
+    expect(() =>
+      validateEnv({
+        ...validConfig,
+        NODE_ENV: 'production',
+        DIRECT_URL: undefined,
+        AUTH_OWNER_ID: 'invalid-uuid',
+      }),
+    ).toThrow('AUTH_OWNER_ID must be a valid UUID v4');
   });
 });
