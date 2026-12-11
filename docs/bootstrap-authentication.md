@@ -78,3 +78,23 @@ connection, network delay, pool contention, or another database condition.
 Migration status alone cannot verify registration. Use the live verifier before
 changing timeout or pool settings, and collect sanitized timing and concurrency
 evidence if the failure recurs.
+
+## Device revocation
+
+The owner can revoke a registered device using:
+
+PATCH /devices/:deviceId/revoke
+
+The endpoint requires an owner bootstrap credential with
+the device:revoke permission.
+
+Revocation is permanent and idempotent. Subsequent
+authentication attempts using a revoked device credential
+return HTTP 401.
+
+Local credential removal through VS Code SecretStorage
+does not revoke a device on the backend.
+
+The live verification script tests the actual revocation
+endpoint, permission enforcement, repeated revocation,
+and rejection of revoked credentials.

@@ -1,4 +1,4 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, NotFoundException } from '@nestjs/common';
 import { createHash, randomBytes } from 'node:crypto';
 
 import { PrismaService } from '../prisma/prisma.service';
@@ -13,6 +13,42 @@ const TOKEN_LIFETIME_MS = 30 * 24 * 60 * 60 * 1000;
 export class DevicesService {
   constructor(private readonly prisma: PrismaService) {}
 
+  /**
+   * Revokes a registered device belonging to the authenticated owner.
+   */
+  async revoke(ownerId: string, deviceId: string): Promise<void> {
+    // Revoke the device only if it belongs to the owner and is active.
+    const result = await this.prisma.device.updateMany({
+      where: {
+        id: deviceId,
+        ownerId,
+        revokedAt: null,
+      },
+      data: {
+        revokedAt: new Date(),
+      },
+    });
+
+    if (result.count > 0) {
+      return;
+    }
+
+    // Check whether the device has already been revoked.
+    const device = await this.prisma.device.findFirst({
+      where: {
+        id: deviceId,
+        ownerId,
+      },
+      select: {
+        id: true,
+      },
+    });
+
+    // Do not disclose devices belonging to other owners.
+    if (!device) {
+      throw new NotFoundException('Device not found.');
+    }
+  }
   /**
    * Registers a trusted device and issues its access token.
    */

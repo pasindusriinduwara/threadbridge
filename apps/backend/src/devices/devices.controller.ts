@@ -3,6 +3,11 @@ import {
   Controller,
   ForbiddenException,
   Header,
+  HttpCode,
+  HttpStatus,
+  Param,
+  ParseUUIDPipe,
+  Patch,
   Post,
   Req,
   ValidationPipe,
@@ -42,7 +47,27 @@ export class DevicesController {
       throw new ForbiddenException();
     }
 
-    // Use the verified owner identity rather than client input.
     return this.devicesService.register(request.auth.ownerId, dto);
+  }
+
+  /**
+   * Revokes an existing trusted device.
+   */
+  @Patch(':deviceId/revoke')
+  @HttpCode(HttpStatus.NO_CONTENT)
+  @Header('Cache-Control', 'no-store')
+  @RequirePermissions('device:revoke')
+  async revoke(
+    @Req() request: AuthenticatedRequest,
+    @Param('deviceId', new ParseUUIDPipe({ version: '4' }))
+    deviceId: string,
+  ): Promise<void> {
+    // Restrict device revocation to the authenticated owner.
+    if (request.auth?.principalType !== 'owner-admin') {
+      throw new ForbiddenException();
+    }
+
+    // Use the verified owner identity from the authentication guard.
+    await this.devicesService.revoke(request.auth.ownerId, deviceId);
   }
 }

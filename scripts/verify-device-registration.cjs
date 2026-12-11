@@ -46,7 +46,8 @@ async function main() {
         body: body ? JSON.stringify(body) : undefined,
         signal: AbortSignal.timeout(60000),
       });
-      const data = await response.json();
+      // HTTP 204 responses do not contain a response body.
+      const data = response.status === 204 ? undefined : await response.json();
       results.push({
         check: label,
         status: response.status,
@@ -111,10 +112,42 @@ async function main() {
       200,
       'device',
     );
-    await prisma.device.update({
+    const revokeRoute = `/devices/${registered.deviceId}/revoke`;
+
+    // Verify that device credentials cannot revoke devices.
+    await call(
+      'device revocation forbidden',
+      'PATCH',
+      revokeRoute,
+      registered.accessToken,
+      null,
+      403,
+    );
+
+    // Revoke the device using the owner bootstrap credential.
+    await call('owner device revocation', 'PATCH', revokeRoute, token, null, 204);
+
+    // Read the original revocation timestamp.
+    const revokedDevice = await prisma.device.findUniqueOrThrow({
       where: { id: registered.deviceId },
-      data: { revokedAt: new Date() },
+      select: { revokedAt: true },
     });
+
+    if (!revokedDevice.revokedAt) {
+      throw new Error('Device revocation was not persisted');
+    }
+
+    // Verify that repeated revocation is idempotent.
+    await call('repeat device revocation', 'PATCH', revokeRoute, token, null, 204);
+
+    const repeatedDevice = await prisma.device.findUniqueOrThrow({
+      where: { id: registered.deviceId },
+      select: { revokedAt: true },
+    });
+
+    if (repeatedDevice.revokedAt?.getTime() !== revokedDevice.revokedAt.getTime()) {
+      throw new Error('Revocation timestamp changed');
+    }
     await call('revoked device rejected', 'GET', '/auth/me', registered.accessToken, null, 401);
     // Exercise registration again with an existing owner and a warm connection.
     const second = await call(
