@@ -14,3 +14,52 @@ model Project {
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 }
+
+
+
+
+/// Represents the configured ThreadBridge owner.
+model Owner {
+  id           String   @id @db.Uuid
+  oauthIssuer  String?
+  oauthSubject String?
+  createdAt    DateTime @default(now())
+
+  devices Device[]
+
+  @@unique([oauthIssuer, oauthSubject])
+}
+
+/// Represents a registered device belonging to the owner.
+model Device {
+  id         String    @id @default(uuid()) @db.Uuid
+  ownerId    String    @db.Uuid
+  name       String    @db.VarChar(100)
+  createdAt  DateTime  @default(now())
+  lastSeenAt DateTime?
+  revokedAt  DateTime?
+
+  owner      Owner             @relation(fields: [ownerId], references: [id])
+  credential DeviceCredential?
+
+  @@index([ownerId])
+}
+
+/// Stores hashed device credentials and their expiration.
+model DeviceCredential {
+  id        String   @id @default(uuid()) @db.Uuid
+  deviceId  String   @unique @db.Uuid
+  tokenHash String   @unique @db.Char(64)
+  expiresAt DateTime
+  createdAt DateTime @default(now())
+
+  device Device @relation(fields: [deviceId], references: [id], onDelete: Cascade)
+}
+
+
+
+
+
+
+
+

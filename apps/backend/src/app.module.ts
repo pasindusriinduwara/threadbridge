@@ -5,6 +5,7 @@ import { AppController } from './app.controller';
 import { AppService } from './app.service';
 import { AuthModule } from './auth/auth.module';
 import { validateEnv } from './config/env.validation';
+import { DevicesModule } from './devices/devices.module';
 import { HealthModule } from './health/health.module';
 import { PrismaModule } from './prisma/prisma.module';
 
@@ -21,9 +22,10 @@ import { PrismaModule } from './prisma/prisma.module';
     }),
     PrismaModule,
     HealthModule,
-
-    // Enable global authentication and authorization.
     AuthModule,
+
+    // Enable device registration and management.
+    DevicesModule,
   ],
   controllers: [AppController],
   providers: [AppService],

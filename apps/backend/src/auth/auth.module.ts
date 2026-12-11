@@ -5,12 +5,13 @@ import { APP_GUARD } from '@nestjs/core';
 import { AuthController } from './auth.controller';
 import { AuthService } from './auth.service';
 import { AuthenticationGuard } from './guards/authentication.guard';
+import { PrismaModule } from '../prisma/prisma.module';
 
 /**
  * Configures authentication services and global access control.
  */
 @Module({
-  imports: [ConfigModule],
+  imports: [ConfigModule, PrismaModule],
   controllers: [AuthController],
   providers: [
     AuthService,

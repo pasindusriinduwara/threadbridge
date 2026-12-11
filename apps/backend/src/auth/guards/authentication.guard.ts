@@ -3,18 +3,19 @@ import {
   ExecutionContext,
   ForbiddenException,
   Injectable,
+  ServiceUnavailableException,
   UnauthorizedException,
 } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
 import type { Response } from 'express';
 
 import { AuthService } from '../auth.service';
-import type { AuthenticatedRequest, Permission } from '../auth.types';
+import type { AuthContext, AuthenticatedRequest, Permission } from '../auth.types';
 import { IS_PUBLIC_KEY } from '../decorators/public.decorator';
 import { PERMISSIONS_KEY } from '../decorators/permissions.decorator';
 
 /**
- * Authenticates HTTP requests and enforces route permissions.
+ * Authenticates requests and enforces route permissions.
  */
 @Injectable()
 export class AuthenticationGuard implements CanActivate {
@@ -23,8 +24,8 @@ export class AuthenticationGuard implements CanActivate {
     private readonly authService: AuthService,
   ) {}
 
-  canActivate(context: ExecutionContext): boolean {
-    // Retrieve the security policy of the current route.
+  async canActivate(context: ExecutionContext): Promise<boolean> {
+    // Retrieve route security metadata.
     const isPublic = this.reflector.get<boolean>(IS_PUBLIC_KEY, context.getHandler());
 
     const requiredPermissions = this.reflector.get<Permission[]>(
@@ -32,12 +33,12 @@ export class AuthenticationGuard implements CanActivate {
       context.getHandler(),
     );
 
-    // Reject conflicting public and protected route policies.
+    // Reject conflicting security policies.
     if (isPublic === true && requiredPermissions !== undefined) {
       throw new ForbiddenException();
     }
 
-    // Allow explicitly public routes without authentication.
+    // Allow explicitly public routes.
     if (isPublic === true) {
       return true;
     }
@@ -46,15 +47,14 @@ export class AuthenticationGuard implements CanActivate {
     const request = http.getRequest<AuthenticatedRequest>();
     const response = http.getResponse<Response>();
 
-    // Extract the bearer token from the authorization header.
     const token = this.extractBearerToken(request.headers.authorization);
 
     if (!token) {
       return this.rejectUnauthorized(response);
     }
 
-    // Authenticate the supplied bootstrap credential.
-    const auth = this.authService.authenticateBootstrapToken(token);
+    // Authenticate the bootstrap or device credential.
+    const auth = await this.authenticateToken(token);
 
     if (!auth) {
       return this.rejectUnauthorized(response);
@@ -74,14 +74,34 @@ export class AuthenticationGuard implements CanActivate {
       throw new ForbiddenException();
     }
 
-    // Attach the verified identity to the request.
+    // Attach the verified principal to the request.
     request.auth = auth;
 
     return true;
   }
 
   /**
-   * Extracts a bootstrap bearer token from the authorization header.
+   * Authenticates supported opaque credentials.
+   */
+  private async authenticateToken(token: string): Promise<AuthContext | null> {
+    // Check the owner bootstrap credential first.
+    const bootstrapAuth = this.authService.authenticateBootstrapToken(token);
+
+    if (bootstrapAuth) {
+      return bootstrapAuth;
+    }
+
+    try {
+      // Attempt authentication using a registered device credential.
+      return await this.authService.authenticateDeviceToken(token);
+    } catch {
+      // Fail securely when database authentication is unavailable.
+      throw new ServiceUnavailableException('Authentication temporarily unavailable');
+    }
+  }
+
+  /**
+   * Extracts a supported bearer token.
    */
   private extractBearerToken(authorization: string | undefined): string | null {
     if (typeof authorization !== 'string') {
@@ -94,7 +114,7 @@ export class AuthenticationGuard implements CanActivate {
   }
 
   /**
-   * Rejects authentication failures without exposing credential details.
+   * Rejects invalid authentication credentials.
    */
   private rejectUnauthorized(response: Response): never {
     response.setHeader('WWW-Authenticate', 'Bearer realm="ThreadBridge"');

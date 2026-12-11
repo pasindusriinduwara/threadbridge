@@ -4,16 +4,30 @@ import { createHash, timingSafeEqual } from 'node:crypto';
 
 import type { EnvironmentVariables } from '../config/env.validation';
 import type { AuthContext, Permission } from './auth.types';
-
+import { PrismaService } from '../prisma/prisma.service';
 /**
  * Defines the restricted permissions of the owner bootstrap credential.
  */
+/**
+ * Defines the permissions granted to trusted devices.
+ */
+
 const BOOTSTRAP_PERMISSIONS: readonly Permission[] = [
   'auth:read-self',
   'device:register',
   'device:revoke',
 ];
 
+const DEVICE_PERMISSIONS: readonly Permission[] = [
+  'auth:read-self',
+  'project:create',
+  'project:read',
+  'context:read',
+  'context:write',
+  'instruction:poll',
+  'result:read',
+  'result:write',
+];
 /**
  * Provides authentication services for ThreadBridge principals.
  */
@@ -22,7 +36,10 @@ export class AuthService {
   private readonly ownerId: string;
   private readonly bootstrapTokenHash: Buffer;
 
-  constructor(configService: ConfigService<EnvironmentVariables, true>) {
+  constructor(
+    configService: ConfigService<EnvironmentVariables, true>,
+    private readonly prisma: PrismaService,
+  ) {
     // Load the validated owner identity.
     this.ownerId = configService.getOrThrow('AUTH_OWNER_ID', {
       infer: true,
@@ -66,6 +83,52 @@ export class AuthService {
       principalType: 'owner-admin',
       ownerId: this.ownerId,
       permissions: [...BOOTSTRAP_PERMISSIONS],
+    };
+  }
+
+  /**
+   * Authenticates a registered device using its access token.
+   */
+  async authenticateDeviceToken(token: string): Promise<AuthContext | null> {
+    // Reject malformed credentials.
+    if (!/^[A-Za-z0-9_-]{43}$/.test(token)) {
+      return null;
+    }
+
+    // Generate the credential hash for database lookup.
+    const tokenHash = createHash('sha256').update(token).digest('hex');
+
+    const credential = await this.prisma.deviceCredential.findUnique({
+      where: { tokenHash },
+      include: { device: true },
+    });
+
+    // Reject unknown credentials.
+    if (!credential) {
+      return null;
+    }
+
+    // Reject expired credentials.
+    if (credential.expiresAt.getTime() <= Date.now()) {
+      return null;
+    }
+
+    // Reject revoked devices.
+    if (credential.device.revokedAt !== null) {
+      return null;
+    }
+
+    // Ensure the device belongs to the configured owner.
+    if (credential.device.ownerId !== this.ownerId) {
+      return null;
+    }
+
+    // Construct the verified device identity.
+    return {
+      principalType: 'device',
+      ownerId: credential.device.ownerId,
+      deviceId: credential.device.id,
+      permissions: [...DEVICE_PERMISSIONS],
     };
   }
 }
