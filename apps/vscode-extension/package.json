@@ -44,6 +44,22 @@
       {
         "command": "threadbridge.disconnectDevice",
         "title": "ThreadBridge: Disconnect Device"
+      },
+      {
+        "command": "threadbridge.createProject",
+        "title": "ThreadBridge: Create Project"
+      },
+      {
+        "command": "threadbridge.selectProject",
+        "title": "ThreadBridge: Select Project"
+      },
+      {
+        "command": "threadbridge.linkWorkspace",
+        "title": "ThreadBridge: Link Workspace"
+      },
+      {
+        "command": "threadbridge.showSelectedProject",
+        "title": "ThreadBridge: Show Selected Project"
       }
     ]
   },
@@ -55,5 +71,11 @@
     "@types/node": "^22.20.7",
     "@types/vscode": "^1.95.0",
     "typescript": "^5.9.3"
-  }
+  },
+  "activationEvents": [
+    "onCommand:threadbridge.createProject",
+    "onCommand:threadbridge.selectProject",
+    "onCommand:threadbridge.linkWorkspace",
+    "onCommand:threadbridge.showSelectedProject"
+  ]
 }

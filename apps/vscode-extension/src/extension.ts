@@ -4,6 +4,7 @@ import { hostname } from 'node:os';
 import { BackendApiError, BackendClient } from './api/backend-client';
 import { DeviceCredentialStore } from './auth/device-credential.store';
 import { getBackendUrl } from './config/backend.config';
+import { registerProjectCommands } from './projects/project.commands';
 
 const TOKEN_PATTERN = /^[A-Za-z0-9_-]{43}$/;
 
@@ -12,6 +13,7 @@ const TOKEN_PATTERN = /^[A-Za-z0-9_-]{43}$/;
  */
 export function activate(context: vscode.ExtensionContext): void {
   const credentialStore = new DeviceCredentialStore(context.secrets);
+  registerProjectCommands(context, credentialStore);
 
   // Prevent concurrent credential management operations.
   let credentialOperationInProgress = false;

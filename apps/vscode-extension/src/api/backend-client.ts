@@ -1,3 +1,6 @@
+import { isProject } from '../projects/project.types';
+import type { CreateProjectInput, Project } from '../projects/project.types';
+
 const REQUEST_TIMEOUT_MS = 30_000;
 const REGISTRATION_TIMEOUT_MS = 60_000;
 const TOKEN_PATTERN = /^[A-Za-z0-9_-]{43}$/;
@@ -64,6 +67,40 @@ export class BackendClient {
     };
   }
 
+  /**
+   * Creates a cloud project using an authenticated device.
+   */
+  async createProject(token: string, input: CreateProjectInput): Promise<Project> {
+    const result = await this.request('/projects', 'POST', token, {
+      name: input.name,
+      description: input.description,
+    });
+
+    if (!isProject(result)) {
+      throw new Error('Invalid project creation response.');
+    }
+
+    return result;
+  }
+
+  /**
+   * Retrieves the authenticated owner's active projects.
+   */
+  async listProjects(token: string): Promise<Project[]> {
+    const result = await this.request('/projects', 'GET', token);
+
+    if (!Array.isArray(result)) {
+      throw new Error('Invalid project listing response.');
+    }
+
+    const projects: unknown[] = result;
+
+    if (!projects.every(isProject)) {
+      throw new Error('Invalid project data.');
+    }
+
+    return projects;
+  }
   /**
    * Registers a device using the owner bootstrap token.
    */
