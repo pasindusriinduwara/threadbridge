@@ -1,3 +1,4 @@
+
 generator client {
   provider     = "prisma-client"
   output       = "../src/generated/prisma"
@@ -8,16 +9,6 @@ datasource db {
   provider = "postgresql"
 }
 
-model Project {
-  id        String   @id @default(uuid()) @db.Uuid
-  name      String   @db.VarChar(150)
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
-}
-
-
-
-
 /// Represents the configured ThreadBridge owner.
 model Owner {
   id           String   @id @db.Uuid
@@ -25,9 +16,25 @@ model Owner {
   oauthSubject String?
   createdAt    DateTime @default(now())
 
-  devices Device[]
+  devices  Device[]
+  projects Project[]
 
   @@unique([oauthIssuer, oauthSubject])
+}
+
+/// Represents a cloud project owned by a ThreadBridge user.
+model Project {
+  id          String    @id @default(uuid()) @db.Uuid
+  ownerId     String    @db.Uuid
+  name        String    @db.VarChar(150)
+  description String?   @db.VarChar(1000)
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+  archivedAt  DateTime?
+
+  owner Owner @relation(fields: [ownerId], references: [id])
+
+  @@index([ownerId, archivedAt])
 }
 
 /// Represents a registered device belonging to the owner.
@@ -55,11 +62,3 @@ model DeviceCredential {
 
   device Device @relation(fields: [deviceId], references: [id], onDelete: Cascade)
 }
-
-
-
-
-
-
-
-

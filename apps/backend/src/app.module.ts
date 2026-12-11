@@ -8,6 +8,7 @@ import { validateEnv } from './config/env.validation';
 import { DevicesModule } from './devices/devices.module';
 import { HealthModule } from './health/health.module';
 import { PrismaModule } from './prisma/prisma.module';
+import { ProjectsModule } from 'src/projects/projects.module';
 
 /**
  * Configures the root application module.
@@ -23,9 +24,8 @@ import { PrismaModule } from './prisma/prisma.module';
     PrismaModule,
     HealthModule,
     AuthModule,
-
-    // Enable device registration and management.
     DevicesModule,
+    ProjectsModule,
   ],
   controllers: [AppController],
   providers: [AppService],
