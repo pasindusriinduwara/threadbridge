@@ -11,5 +11,7 @@
 
   "files.eol": "\n",
 
-  "prettier.requireConfig": true
+  "prettier.requireConfig": true,
+
+  "js/ts.tsdk.path": "node_modules/typescript/lib"
 }
