@@ -21,10 +21,29 @@
     }
   },
   "contributes": {
+    "configuration": {
+      "title": "ThreadBridge",
+      "properties": {
+        "threadbridge.backendUrl": {
+          "type": "string",
+          "default": "http://localhost:3000",
+          "scope": "machine",
+          "description": "Base URL of the trusted ThreadBridge backend."
+        }
+      }
+    },
     "commands": [
       {
         "command": "threadbridge.checkStatus",
         "title": "ThreadBridge: Check Status"
+      },
+      {
+        "command": "threadbridge.registerDevice",
+        "title": "ThreadBridge: Register Device"
+      },
+      {
+        "command": "threadbridge.disconnectDevice",
+        "title": "ThreadBridge: Disconnect Device"
       }
     ]
   },
