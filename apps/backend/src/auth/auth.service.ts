@@ -27,6 +27,8 @@ const DEVICE_PERMISSIONS: readonly Permission[] = [
   'instruction:poll',
   'result:read',
   'result:write',
+  'project:update',
+  'project:archive',
 ];
 /**
  * Provides authentication services for ThreadBridge principals.

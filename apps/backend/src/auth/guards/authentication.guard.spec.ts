@@ -188,6 +188,8 @@ describe('AuthenticationGuard (integration)', () => {
           'instruction:poll',
           'result:read',
           'result:write',
+          'project:update',
+          'project:archive',
         ],
       });
 

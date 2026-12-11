@@ -391,4 +391,116 @@ export function registerProjectCommands(
       `ThreadBridge: Current project is "${project.name}".`,
     );
   });
+
+  /**
+   * Updates the metadata of an active project.
+   */
+  register('threadbridge.updateProject', async (session) => {
+    const folder = await pickFolder();
+
+    if (!folder) {
+      return;
+    }
+
+    const selected = await pickProject(session, folder.uri.toString());
+
+    if (!selected) {
+      return;
+    }
+
+    const name = await vscode.window.showInputBox({
+      title: 'Update ThreadBridge Project',
+      prompt: 'Enter the project name',
+      value: selected.name,
+      validateInput: (value) => {
+        if (!value.trim()) {
+          return 'Project name is required.';
+        }
+
+        if (value.trim().length > 150) {
+          return 'Project name must not exceed 150 characters.';
+        }
+
+        return undefined;
+      },
+    });
+
+    if (name === undefined) {
+      return;
+    }
+
+    const description = await vscode.window.showInputBox({
+      prompt: 'Enter the project description',
+      value: selected.description ?? '',
+      validateInput: (value) =>
+        value.trim().length > 1000 ? 'Description must not exceed 1000 characters.' : undefined,
+    });
+
+    if (description === undefined) {
+      return;
+    }
+
+    const confirmation = await vscode.window.showInformationMessage(
+      `Update project "${selected.name}"?`,
+      {
+        modal: true,
+        detail: 'The updated project metadata will be saved to the cloud.',
+      },
+      'Update',
+    );
+
+    if (confirmation !== 'Update') {
+      return;
+    }
+
+    await assertCurrentSession(session);
+
+    const project = await session.client.updateProject(session.token, selected.id, {
+      name: name.trim(),
+      description: description.trim() || null,
+    });
+
+    void vscode.window.showInformationMessage(
+      `ThreadBridge: Project "${project.name}" updated successfully.`,
+    );
+  });
+
+  /**
+   * Archives an active project after explicit confirmation.
+   */
+  register('threadbridge.archiveProject', async (session) => {
+    const folder = await pickFolder();
+
+    if (!folder) {
+      return;
+    }
+
+    const selected = await pickProject(session, folder.uri.toString());
+
+    if (!selected) {
+      return;
+    }
+
+    const confirmation = await vscode.window.showWarningMessage(
+      `Archive project "${selected.name}"?`,
+      {
+        modal: true,
+        detail:
+          'The project will be removed from active project listings. Its stored data will not be deleted.',
+      },
+      'Archive',
+    );
+
+    if (confirmation !== 'Archive') {
+      return;
+    }
+
+    await assertCurrentSession(session);
+
+    const project = await session.client.archiveProject(session.token, selected.id);
+
+    void vscode.window.showInformationMessage(
+      `ThreadBridge: Project "${project.name}" archived successfully.`,
+    );
+  });
 }

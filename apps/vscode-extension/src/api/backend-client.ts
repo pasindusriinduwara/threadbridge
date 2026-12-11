@@ -1,12 +1,12 @@
 import { isProject } from '../projects/project.types';
-import type { CreateProjectInput, Project } from '../projects/project.types';
+import type { CreateProjectInput, Project, UpdateProjectInput } from '../projects/project.types';
 
 const REQUEST_TIMEOUT_MS = 30_000;
 const REGISTRATION_TIMEOUT_MS = 60_000;
 const TOKEN_PATTERN = /^[A-Za-z0-9_-]{43}$/;
 
 /**
- * Represents a healthy backend response.
+ * Represents the Backend health response.
  */
 export interface HealthResponse {
   status: 'ok';
@@ -26,7 +26,7 @@ export interface DeviceRegistrationResponse {
 }
 
 /**
- * Represents an authenticated device identity.
+ * Represents the authenticated device identity.
  */
 export interface AuthenticatedDevice {
   principalType: 'device';
@@ -36,39 +36,118 @@ export interface AuthenticatedDevice {
 }
 
 /**
- * Represents an unsuccessful backend HTTP response.
+ * Represents an unsuccessful Backend HTTP response.
  */
 export class BackendApiError extends Error {
-  constructor(public readonly statusCode: number) {
-    super(`Backend request failed (HTTP ${statusCode}).`);
+  constructor(
+    public readonly statusCode: number,
+    message: string,
+  ) {
+    super(message);
     this.name = 'BackendApiError';
   }
 }
 
 /**
- * Manages HTTP communication with the ThreadBridge backend.
+ * Handles secure communication with the ThreadBridge Backend.
  */
 export class BackendClient {
   constructor(private readonly baseUrl: string) {}
 
   /**
-   * Verifies backend and database availability.
+   * Checks Backend and database availability.
    */
   async checkHealth(): Promise<HealthResponse> {
-    const data = await this.request('/health', 'GET');
+    const result = await this.request('/health', 'GET');
 
-    if (!this.isRecord(data) || data.status !== 'ok' || data.database !== 'up') {
-      throw new Error('Invalid backend health response.');
+    if (!this.isRecord(result) || result.status !== 'ok' || result.database !== 'up') {
+      throw new Error('Invalid Backend health response.');
     }
 
     return {
-      status: data.status,
-      database: data.database,
+      status: 'ok',
+      database: 'up',
     };
   }
 
   /**
-   * Creates a cloud project using an authenticated device.
+   * Registers a new device using the owner bootstrap token.
+   */
+  async registerDevice(bootstrapToken: string, name: string): Promise<DeviceRegistrationResponse> {
+    const deviceName = name.trim();
+
+    if (!deviceName || deviceName.length > 100) {
+      throw new Error('Invalid device name.');
+    }
+
+    const result = await this.request(
+      '/devices/register',
+      'POST',
+      bootstrapToken,
+      {
+        name: deviceName,
+      },
+      REGISTRATION_TIMEOUT_MS,
+    );
+
+    if (
+      !this.isRecord(result) ||
+      typeof result.deviceId !== 'string' ||
+      typeof result.name !== 'string' ||
+      typeof result.createdAt !== 'string' ||
+      !Number.isFinite(Date.parse(result.createdAt)) ||
+      typeof result.accessToken !== 'string' ||
+      !TOKEN_PATTERN.test(result.accessToken) ||
+      result.tokenType !== 'Bearer' ||
+      typeof result.expiresAt !== 'string' ||
+      !Number.isFinite(Date.parse(result.expiresAt)) ||
+      Date.parse(result.expiresAt) <= Date.now()
+    ) {
+      throw new Error('Invalid device registration response.');
+    }
+
+    return {
+      deviceId: result.deviceId,
+      name: result.name,
+      createdAt: result.createdAt,
+      accessToken: result.accessToken,
+      tokenType: 'Bearer',
+      expiresAt: result.expiresAt,
+    };
+  }
+
+  /**
+   * Retrieves the authenticated device identity and permissions.
+   */
+  async getAuthenticatedDevice(token: string): Promise<AuthenticatedDevice> {
+    const result = await this.request('/auth/me', 'GET', token);
+
+    if (
+      !this.isRecord(result) ||
+      result.principalType !== 'device' ||
+      typeof result.ownerId !== 'string' ||
+      typeof result.deviceId !== 'string' ||
+      !Array.isArray(result.permissions)
+    ) {
+      throw new Error('Invalid device authentication response.');
+    }
+
+    const permissions: unknown[] = result.permissions;
+
+    if (!permissions.every((permission): permission is string => typeof permission === 'string')) {
+      throw new Error('Invalid device permissions.');
+    }
+
+    return {
+      principalType: 'device',
+      ownerId: result.ownerId,
+      deviceId: result.deviceId,
+      permissions,
+    };
+  }
+
+  /**
+   * Creates a cloud project for the authenticated owner.
    */
   async createProject(token: string, input: CreateProjectInput): Promise<Project> {
     const result = await this.request('/projects', 'POST', token, {
@@ -84,7 +163,7 @@ export class BackendClient {
   }
 
   /**
-   * Retrieves the authenticated owner's active projects.
+   * Retrieves active projects belonging to the owner.
    */
   async listProjects(token: string): Promise<Project[]> {
     const result = await this.request('/projects', 'GET', token);
@@ -101,99 +180,71 @@ export class BackendClient {
 
     return projects;
   }
+
   /**
-   * Registers a device using the owner bootstrap token.
+   * Updates an existing active cloud project.
    */
-  async registerDevice(bootstrapToken: string, name: string): Promise<DeviceRegistrationResponse> {
-    const deviceName = name.trim();
-
-    if (!deviceName || deviceName.length > 100) {
-      throw new Error('Invalid device name.');
-    }
-
-    const data = await this.request(
-      '/devices/register',
-      'POST',
-      bootstrapToken,
-      { name: deviceName },
-      REGISTRATION_TIMEOUT_MS,
+  async updateProject(
+    token: string,
+    projectId: string,
+    input: UpdateProjectInput,
+  ): Promise<Project> {
+    const result = await this.request(
+      `/projects/${encodeURIComponent(projectId)}`,
+      'PATCH',
+      token,
+      {
+        name: input.name,
+        description: input.description,
+      },
     );
 
-    // Validate the registration response before trusting credentials.
-    if (
-      !this.isRecord(data) ||
-      typeof data.deviceId !== 'string' ||
-      typeof data.name !== 'string' ||
-      typeof data.createdAt !== 'string' ||
-      typeof data.accessToken !== 'string' ||
-      !TOKEN_PATTERN.test(data.accessToken) ||
-      data.tokenType !== 'Bearer' ||
-      typeof data.expiresAt !== 'string' ||
-      !Number.isFinite(Date.parse(data.createdAt)) ||
-      !Number.isFinite(Date.parse(data.expiresAt)) ||
-      Date.parse(data.expiresAt) <= Date.now()
-    ) {
-      throw new Error('Invalid device registration response.');
+    if (!isProject(result) || result.id !== projectId || result.archivedAt !== null) {
+      throw new Error('Invalid project update response.');
     }
 
-    return {
-      deviceId: data.deviceId,
-      name: data.name,
-      createdAt: data.createdAt,
-      accessToken: data.accessToken,
-      tokenType: data.tokenType,
-      expiresAt: data.expiresAt,
-    };
+    return result;
   }
 
   /**
-   * Retrieves the authenticated device identity.
+   * Archives a cloud project without deleting its data.
    */
-  async getAuthenticatedDevice(deviceToken: string): Promise<AuthenticatedDevice> {
-    const data = await this.request('/auth/me', 'GET', deviceToken);
+  async archiveProject(token: string, projectId: string): Promise<Project> {
+    const result = await this.request(
+      `/projects/${encodeURIComponent(projectId)}/archive`,
+      'PATCH',
+      token,
+    );
 
-    // Ensure the credential represents a device principal.
-    if (
-      !this.isRecord(data) ||
-      data.principalType !== 'device' ||
-      typeof data.ownerId !== 'string' ||
-      typeof data.deviceId !== 'string' ||
-      !Array.isArray(data.permissions) ||
-      !data.permissions.every((permission: unknown) => typeof permission === 'string')
-    ) {
-      throw new Error('Invalid authenticated device response.');
+    if (!isProject(result) || result.id !== projectId || result.archivedAt === null) {
+      throw new Error('Invalid project archive response.');
     }
 
-    return {
-      principalType: 'device',
-      ownerId: data.ownerId,
-      deviceId: data.deviceId,
-      permissions: data.permissions,
-    };
+    return result;
   }
 
   /**
-   * Executes an HTTP request with optional authentication.
+   * Executes a secure HTTP request to the Backend.
    */
   private async request(
     route: string,
-    method: 'GET' | 'POST',
+    method: 'GET' | 'POST' | 'PATCH',
     token?: string,
     body?: Record<string, unknown>,
     timeoutMs = REQUEST_TIMEOUT_MS,
   ): Promise<unknown> {
     const url = new URL(route, this.baseUrl);
 
-    // Reject malformed credentials before sending requests.
-    if (token !== undefined && !TOKEN_PATTERN.test(token)) {
-      throw new Error('Invalid access token format.');
-    }
-
-    // Prevent credentials from being sent over insecure remote connections.
+    // Allow HTTP only for local development.
     const isLoopback = ['localhost', '127.0.0.1', '[::1]'].includes(url.hostname);
 
     if (url.protocol !== 'https:' && !(url.protocol === 'http:' && isLoopback)) {
-      throw new Error('Insecure backend connection.');
+      throw new Error('Backend connections require HTTPS outside local development.');
+    }
+
+    // Prevent requests from leaving the configured Backend origin.
+    if (url.origin !== new URL(this.baseUrl).origin || url.username || url.password) {
+      throw new Error('Invalid Backend request URL.');
     }
 
     const headers: Record<string, string> = {
@@ -201,7 +252,12 @@ export class BackendClient {
       'Cache-Control': 'no-store',
     };
 
+    // Attach credentials only after validating their format.
     if (token !== undefined) {
+      if (!TOKEN_PATTERN.test(token)) {
+        throw new Error('Invalid access token format.');
+      }
+
       headers.Authorization = `Bearer ${token}`;
     }
 
@@ -209,42 +265,46 @@ export class BackendClient {
       headers['Content-Type'] = 'application/json';
     }
 
-    const signal = AbortSignal.timeout(timeoutMs);
-
     try {
       const response = await fetch(url, {
         method,
         headers,
-        body: body === undefined ? undefined : JSON.stringify(body),
+        body: body !== undefined ? JSON.stringify(body) : undefined,
         redirect: 'error',
-        signal,
+        signal: AbortSignal.timeout(timeoutMs),
       });
 
-      // Preserve the HTTP status without exposing response details.
       if (!response.ok) {
-        throw new BackendApiError(response.status);
+        throw new BackendApiError(
+          response.status,
+          `Backend request failed with status ${response.status}.`,
+        );
       }
 
-      return await response.json();
-    } catch (error: unknown) {
-      if (signal.aborted) {
-        throw new Error('Backend connection timed out.');
-      }
+      const result: unknown = await response.json();
 
+      return result;
+    } catch (error) {
       if (error instanceof BackendApiError) {
         throw error;
       }
 
-      if (error instanceof SyntaxError) {
-        throw new Error('Invalid backend JSON response.');
+      if (error instanceof Error) {
+        if (error.name === 'TimeoutError' || error.name === 'AbortError') {
+          throw new Error('Backend request timed out.');
+        }
+
+        if (error instanceof SyntaxError) {
+          throw new Error('Invalid Backend JSON response.');
+        }
       }
 
-      throw new Error('Unable to connect to the ThreadBridge backend.');
+      throw new Error('Unable to connect to the ThreadBridge Backend.');
     }
   }
 
   /**
-   * Checks whether a value is a structured response object.
+   * Checks whether a response is a non-null object.
    */
   private isRecord(value: unknown): value is Record<string, unknown> {
     return typeof value === 'object' && value !== null && !Array.isArray(value);

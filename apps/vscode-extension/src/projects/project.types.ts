@@ -11,6 +11,13 @@ export interface Project {
 }
 
 /**
+ * Defines the editable project fields.
+ */
+export interface UpdateProjectInput {
+  name?: string;
+  description?: string | null;
+}
+/**
  * Defines the data sent when creating a project.
  */
 export interface CreateProjectInput {
