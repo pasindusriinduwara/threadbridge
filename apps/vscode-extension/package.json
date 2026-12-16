@@ -47,7 +47,8 @@
       },
       {
         "command": "threadbridge.createProject",
-        "title": "ThreadBridge: Create Project"
+        "title": "ThreadBridge: Create Project",
+        "icon": "$(add)"
       },
       {
         "command": "threadbridge.selectProject",
@@ -60,8 +61,63 @@
       {
         "command": "threadbridge.showSelectedProject",
         "title": "ThreadBridge: Show Selected Project"
+      },
+      {
+        "command": "threadbridge.refreshProjects",
+        "title": "ThreadBridge: Refresh Projects",
+        "icon": "$(refresh)"
+      },
+      {
+        "command": "threadbridge.updateProject",
+        "title": "ThreadBridge: Update Project"
+      },
+      {
+        "command": "threadbridge.archiveProject",
+        "title": "ThreadBridge: Archive Project"
       }
-    ]
+    ],
+    "viewsContainers": {
+      "activitybar": [
+        {
+          "id": "threadbridge",
+          "title": "ThreadBridge",
+          "icon": "media/threadbridge.svg"
+        }
+      ]
+    },
+    "views": {
+      "threadbridge": [
+        {
+          "id": "threadbridge.projects",
+          "name": "Projects",
+          "icon": "media/threadbridge.svg"
+        },
+        {
+          "id": "threadbridge.sessions",
+          "name": "Sessions",
+          "icon": "media/threadbridge.svg"
+        },
+        {
+          "id": "threadbridge.pendingInstructions",
+          "name": "Pending Instructions",
+          "icon": "media/threadbridge.svg"
+        }
+      ]
+    },
+    "menus": {
+      "view/title": [
+        {
+          "command": "threadbridge.createProject",
+          "when": "view == threadbridge.projects",
+          "group": "navigation@1"
+        },
+        {
+          "command": "threadbridge.refreshProjects",
+          "when": "view == threadbridge.projects",
+          "group": "navigation@2"
+        }
+      ]
+    }
   },
   "scripts": {
     "build": "tsc -p ./",
@@ -76,6 +132,12 @@
     "onCommand:threadbridge.createProject",
     "onCommand:threadbridge.selectProject",
     "onCommand:threadbridge.linkWorkspace",
-    "onCommand:threadbridge.showSelectedProject"
+    "onCommand:threadbridge.showSelectedProject",
+    "onView:threadbridge.projects",
+    "onView:threadbridge.sessions",
+    "onView:threadbridge.pendingInstructions",
+    "onCommand:threadbridge.refreshProjects",
+    "onCommand:threadbridge.updateProject",
+    "onCommand:threadbridge.archiveProject"
   ]
 }

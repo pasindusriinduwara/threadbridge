@@ -20,6 +20,7 @@ class ProjectSessionChangedError extends Error {}
 export function registerProjectCommands(
   context: vscode.ExtensionContext,
   credentialStore: DeviceCredentialStore,
+  onChanged?: () => void,
 ): void {
   const store = new WorkspaceProjectStore(context.workspaceState, context.globalState);
 
@@ -223,6 +224,7 @@ export function registerProjectCommands(
           reportError(error);
         } finally {
           operationInProgress = false;
+          onChanged?.();
         }
       }),
     );
